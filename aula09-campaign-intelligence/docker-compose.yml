@@ -1,0 +1,54 @@
+# Aula 09 - Campaign Intelligence
+#
+#   postgres   (sempre)           porta 5437: nao colide com as aulas 06 (5434), 07 (5435) e 08 (5436)
+#   airflow    (profile airflow)  opcional e pesado: o fluxo tambem corre sem ele (python -m workflows.train / daily)
+#
+#   docker compose up -d postgres
+#   docker compose --profile airflow up -d        # + Airflow em http://localhost:8083
+#
+# Os scripts sql/*.sql correm UMA vez, quando o volume nasce.
+# Para recomecar do zero: docker compose down -v && docker compose up -d postgres
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ci
+      POSTGRES_PASSWORD: ci
+      POSTGRES_DB: ci
+    ports:
+      - "5437:5432"
+    volumes:
+      - ci-pgdata:/var/lib/postgresql/data
+      - ./sql:/sql:ro
+      - ./docker/00-init.sh:/docker-entrypoint-initdb.d/00-init.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ci -d ci"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  airflow:
+    profiles: ["airflow"]
+    build:
+      context: .
+      dockerfile: docker/airflow.Dockerfile
+    command: standalone
+    environment:
+      PYTHONPATH: /opt/airflow/project
+      DATABASE_URL: postgresql://ci:ci@postgres:5432/ci            # dados da PoC
+      ARTIFACT_DIR: /opt/airflow/project/artifacts
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://ci:ci@postgres:5432/airflow   # metadados do Airflow
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/airflow/project/dags
+      AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "True"       # simplificacao de formacao
+    ports:
+      - "8083:8080"
+    volumes:
+      - .:/opt/airflow/project
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  ci-pgdata:

@@ -1,0 +1,17 @@
+flowchart LR
+    subgraph W["weekly_model_training (segundas 03:00)"]
+      direction LR
+      a1[check_data_quality] --> a2[build_training_dataset]
+      a2 --> b1[train_baseline] & b2[train_logistic] & b3[train_boosting]
+      b1 & b2 & b3 --> a3[evaluate_models] --> a4[select_candidate] --> g{model_quality_gate}
+      g -- PASS --> r1[register_and_activate]
+      g -- FAIL --> r2[keep_old_model]
+      a2 --> x1[train_forecast_model] & x2[train_anomaly_model] & x3[build_segments]
+      r1 & r2 & x1 & x2 & x3 --> d[done]
+    end
+    subgraph D["daily_campaign_intelligence (06:30)"]
+      direction LR
+      c1[check_data_quality] --> c2[build_latest_features] --> c3[load_active_model]
+      c3 --> p1[predict_campaign_risk] & p2[generate_forecast] & p3[detect_anomalies]
+      p1 & p2 & p3 --> c4[persist_predictions] --> c5[publish_dashboard_data]
+    end

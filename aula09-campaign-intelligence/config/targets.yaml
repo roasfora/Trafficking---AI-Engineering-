@@ -1,0 +1,18 @@
+# O que queremos prever e o que o negocio quer atingir. Nada disto esta hardcoded no dashboard.
+
+# Target do modelo de risco (UM unico target principal; outros targets = outros modelos).
+risk_target:
+  name: underperform_tomorrow
+  definition: "1 se ROAS(D+1) < roas_threshold, senao 0"
+  roas_threshold: 1.0
+
+# Targets de negocio mensais (sincronizados para ml.business_targets). Receita em EUR.
+business_targets:
+  revenue:
+    "2026-06-01": 420000
+    "2026-07-01": 440000
+    "2026-08-01": 460000
+    "2026-09-01": 480000
+    "2026-10-01": 500000
+    "2026-11-01": 545000
+    "2026-12-01": 560000

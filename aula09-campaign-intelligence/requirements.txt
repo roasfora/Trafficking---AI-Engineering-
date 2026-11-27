@@ -1,0 +1,12 @@
+# Aula 09 - Campaign Intelligence. Sem Deep Learning, sem LangChain/LangGraph, sem MLflow, sem SageMaker.
+psycopg[binary]>=3.2
+PyYAML
+python-dotenv
+numpy
+pandas
+scikit-learn>=1.4
+joblib
+streamlit>=1.67
+altair
+pytest
+openpyxl>=3.1

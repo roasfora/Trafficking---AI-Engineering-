@@ -1,0 +1,8 @@
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+# artefactos de modelos e runs gerados localmente (o registo vive no PostgreSQL)
+artifacts/*.joblib
+artifacts/runs/
+logs/*.log

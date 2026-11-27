@@ -1,0 +1,35 @@
+flowchart TD
+    PG[("PostgreSQL<br/>analytics.campaign_performance_daily")] --> DQ{"Data Quality Gate<br/>estilo Aula 08"}
+    DQ -- FAIL --> BLOCK["BLOCKED<br/>sem treino / sem previsoes novas"]
+    DQ -- "PASS / WARN" --> FE["Feature Engineering<br/>ml.campaign_features_daily<br/>so dados ate D"]
+
+    subgraph WEEKLY["DAG semanal: weekly_model_training"]
+      FE --> SPLIT["Split temporal<br/>train / validation / test"]
+      SPLIT --> BASE["Baseline<br/>cr_1d &lt; 0.70 x cr_7d"]
+      SPLIT --> LOG["Logistic Regression"]
+      SPLIT --> HGB["HistGradientBoosting"]
+      BASE --> EVAL["Evaluation<br/>ROC-AUC, precision, recall, F1"]
+      LOG --> EVAL
+      HGB --> EVAL
+      EVAL --> SEL["select_candidate<br/>(validation)"]
+      SEL --> GATE{"Model Quality Gate<br/>(test)"}
+      GATE -- FAIL --> KEEP["keep old model<br/>candidato = rejected"]
+      GATE -- PASS --> REG["register + activate<br/>ml.models + .joblib"]
+    end
+
+    subgraph DAILY["DAG diaria: daily_campaign_intelligence"]
+      REG -.-> LOAD["load_active_model"]
+      FE --> LOAD
+      LOAD --> RISK["predict_campaign_risk"]
+      LOAD --> FC["generate_forecast<br/>Ridge vs seasonal naive"]
+      LOAD --> AN["detect_anomalies<br/>IsolationForest"]
+      RISK --> OUT["persist_predictions"]
+      FC --> OUT
+      AN --> OUT
+      OUT --> MON["monitoring<br/>data / prediction / performance drift"]
+    end
+
+    OUT --> MLDB[("PostgreSQL schema ml<br/>predictions, forecasts, anomalies,<br/>models, model_runs, monitoring")]
+    MON --> MLDB
+    MLDB --> ST["Streamlit<br/>Campaign Intelligence"]
+    MLDB -.-> LLM["Future LLM explanation"]

@@ -1,0 +1,71 @@
+# Configuracao pedagogica dos modelos. Todos os thresholds sao configuraveis: sao decisoes de negocio, nao verdades.
+random_state: 42
+
+# Split TEMPORAL por data do target (D+1): passado -> train, depois -> validation, o mais recente -> test.
+splits:
+  train_end: 2026-09-30         # train      = ate Set
+  validation_end: 2026-10-31    # validation = Out
+                                # test       = Nov (ate ao ultimo dia com target)
+
+risk:
+  model_name: campaign_risk
+  decision_threshold: 0.35      # probabilidade a partir da qual uma campanha conta como "em risco" (precision/recall/F1)
+  baseline:
+    cr_vs_7d_below: 0.70        # regra simples: CR de ontem < 70% do CR dos ultimos 7 dias => risco HIGH
+  bands:
+    high: 0.50                  # >= 0.50 HIGH ; >= 0.25 MEDIUM ; abaixo LOW (~3x a taxa base de positivos, ~17%)
+    medium: 0.25
+  gate:                         # Model Quality Gate (evaluation/model_gate.py), avaliada no TEST
+    min_roc_auc: 0.75
+    min_recall: 0.35
+    must_beat_baseline: true    # F1 do candidato tem de ser > F1 do baseline
+  logistic:
+    C: 1.0
+    max_iter: 1000
+  boosting:
+    max_iter: 150
+    learning_rate: 0.05
+    max_depth: 3
+  prediction_lookback_days: 14   # o run diario preve os ultimos N dias (alimenta a monitorizacao)
+  explain:
+    top_k: 4
+    permutation_repeats: 5
+
+forecast:
+  model_name: revenue_forecast
+  metric: revenue
+  ridge_alpha: 1.0
+  min_history_days: 28
+  interval_quantiles: [0.05, 0.95]   # intervalo ~90% a partir dos residuos da validation
+  backtest_days: 30                  # dias de historico com previsao a 1 passo, para o grafico
+  gate:
+    must_beat_baseline: true         # MAE do Ridge < MAE do seasonal naive
+
+anomaly:
+  model_name: anomaly_iforest
+  n_estimators: 200
+  normal_period_end: 2026-09-30      # treina no periodo considerado normal
+  score_quantile: 0.99               # is_anomaly = score acima do quantil 99% do treino
+  lookback_days: 14                  # dias recentes a pontuar em cada run diario
+  baseline_window: 28                # mediana dos 28 dias anteriores da propria campanha
+
+clustering:
+  k: 4
+  window_days: 30
+
+monitoring:
+  data_drift:                        # |media_nova - media_treino| / std_treino
+    warn: 0.5
+    alert: 1.0
+  prediction_drift_psi:              # Population Stability Index das probabilidades
+    warn: 0.10
+    alert: 0.25
+  performance:
+    window_days: 14
+    min_roc_auc: 0.65                # abaixo disto: ALERT (quando ja ha labels)
+
+data_quality:                        # versao simplificada da Aula 08
+  max_staleness_days: 1              # freshness: ultimo dia tem de ser >= as_of - 1
+  min_rows_ratio: 0.80               # row_count: linhas do ultimo dia >= 80% da mediana dos 7 dias anteriores
+  critical_columns: [date, campaign_id, provider, impressions, clicks, conversions, cost, revenue]
+  reconciliation_warn_pct: 2.0       # gasto vs daily_control
