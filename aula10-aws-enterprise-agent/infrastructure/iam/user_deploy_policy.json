@@ -1,0 +1,16 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {"Sid": "UploadPackage", "Effect": "Allow", "Action": ["s3:PutObject", "s3:DeleteObject"],
+     "Resource": "arn:aws:s3:::<DEPLOY_BUCKET>/aula10-enterprise-agent/*"},
+    {"Sid": "ManageRuntime", "Effect": "Allow",
+     "Action": ["bedrock-agentcore:CreateAgentRuntime", "bedrock-agentcore:UpdateAgentRuntime",
+                "bedrock-agentcore:GetAgentRuntime", "bedrock-agentcore:DeleteAgentRuntime"],
+     "Resource": "arn:aws:bedrock-agentcore:<REGION>:<ACCOUNT_ID>:runtime/*"},
+    {"Sid": "PassRuntimeRole", "Effect": "Allow", "Action": "iam:PassRole",
+     "Resource": "arn:aws:iam::<ACCOUNT_ID>:role/<RUNTIME_ROLE_NAME>",
+     "Condition": {"StringEquals": {"iam:PassedToService": "bedrock-agentcore.amazonaws.com"}}},
+    {"Sid": "InvokeRuntime", "Effect": "Allow", "Action": "bedrock-agentcore:InvokeAgentRuntime",
+     "Resource": "arn:aws:bedrock-agentcore:<REGION>:<ACCOUNT_ID>:runtime/<RUNTIME_NAME>*"}
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {"Sid": "InvokeBedrockModel", "Effect": "Allow",
+     "Action": ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
+     "Resource": ["arn:aws:bedrock:*::foundation-model/<MODEL_ID>", "arn:aws:bedrock:<REGION>:<ACCOUNT_ID>:inference-profile/<INFERENCE_PROFILE_ID>"]},
+    {"Sid": "ReadDeploymentPackage", "Effect": "Allow", "Action": "s3:GetObject",
+     "Resource": "arn:aws:s3:::<DEPLOY_BUCKET>/aula10-enterprise-agent/*"},
+    {"Sid": "RetrieveFromManagedKb", "Effect": "Allow", "Action": "bedrock:Retrieve",
+     "Resource": "arn:aws:bedrock:<REGION>:<ACCOUNT_ID>:knowledge-base/<KB_ID>"},
+    {"Sid": "AgentCoreMemory", "Effect": "Allow",
+     "Action": ["bedrock-agentcore:CreateEvent", "bedrock-agentcore:GetEvent", "bedrock-agentcore:ListEvents", "bedrock-agentcore:ListSessions"],
+     "Resource": "arn:aws:bedrock-agentcore:<REGION>:<ACCOUNT_ID>:memory/<MEMORY_ID>"},
+    {"Sid": "LogsGroup", "Effect": "Allow",
+     "Action": ["logs:CreateLogGroup", "logs:DescribeLogStreams"],
+     "Resource": "arn:aws:logs:<REGION>:<ACCOUNT_ID>:log-group:/aws/bedrock-agentcore/runtimes/*"},
+    {"Sid": "LogsSpanDelivery", "Effect": "Allow", "Action": "logs:PutResourcePolicy",
+     "Resource": "arn:aws:logs:<REGION>:<ACCOUNT_ID>:log-group:/aws/bedrock-agentcore/runtimes/*"},
+    {"Sid": "LogsDescribe", "Effect": "Allow", "Action": "logs:DescribeLogGroups",
+     "Resource": "arn:aws:logs:<REGION>:<ACCOUNT_ID>:log-group:*"},
+    {"Sid": "LogsWrite", "Effect": "Allow", "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
+     "Resource": "arn:aws:logs:<REGION>:<ACCOUNT_ID>:log-group:/aws/bedrock-agentcore/runtimes/*:log-stream:*"},
+    {"Sid": "XRayTraces", "Effect": "Allow",
+     "Action": ["xray:PutTraceSegments", "xray:PutTelemetryRecords", "xray:GetSamplingRules", "xray:GetSamplingTargets"],
+     "Resource": "*"},
+    {"Sid": "RuntimeMetrics", "Effect": "Allow", "Action": "cloudwatch:PutMetricData", "Resource": "*",
+     "Condition": {"StringEquals": {"cloudwatch:namespace": "bedrock-agentcore"}}}
+  ]
+}

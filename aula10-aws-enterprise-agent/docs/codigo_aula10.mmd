@@ -1,0 +1,76 @@
+flowchart TD
+    MAIN["main.py<br/>entry do zip"] --> RTM["app/runtime.py<br/>BedrockAgentCoreApp<br/>handle(): valida payload"]
+    RTM -->|"RuntimeRequest<br/>(prompt, session, actor_id)"| AGENT
+
+    subgraph CORE["app/ - agente"]
+      direction TB
+      AGENT["agent.py - BusinessAgent<br/>create_agent + middlewares<br/>timeout, limite de iteracoes,<br/>logs JSON, AgentResult"]
+      CFG["config.py<br/>Settings (pydantic)<br/>le .env"]
+      PROMPT["prompts.py<br/>10 regras + data de referencia"]
+      MODELS["models.py<br/>MetricsQuery, QualityQuery,<br/>KnowledgeQuery, AgentResult"]
+      OFF["offline_model.py<br/>modelo de regras (sem LLM)"]
+      AGENT --> CFG
+      AGENT --> PROMPT
+      AGENT --> MODELS
+    end
+
+    AGENT -->|"MODEL_BACKEND=bedrock"| BED["ChatBedrockConverse<br/>langchain-aws"]
+    AGENT -->|"MODEL_BACKEND=offline"| OFF
+    AGENT -->|"MEMORY_ID"| CKP["AgentCoreMemorySaver<br/>(senao InMemorySaver)"]
+    AGENT --> REG
+
+    subgraph TOOLS["app/tools/ - 3 tools"]
+      direction TB
+      REG["registry.py<br/>StructuredTool + run_guarded<br/>timeout, erros sanitizados"]
+      KNOW["knowledge.py<br/>search_internal_knowledge"]
+      MET["metrics.py<br/>get_campaign_metrics<br/>razao de somas, baseline 7d"]
+      DQ["data_quality.py<br/>get_data_quality_status<br/>PASS / WARN / FAIL"]
+      REG --> KNOW
+      REG --> MET
+      REG --> DQ
+    end
+
+    KNOW --> KL["LocalKnowledgeBackend<br/>TF-IDF offline"]
+    KNOW --> KB["BedrockKnowledgeBackend<br/>Retrieve + managedSearchConfiguration"]
+    KNOW --> KG["gateway.py<br/>MCP + SigV4 (experimental)"]
+    MET --> MS["Synthetic repo<br/>data/campaigns.csv"]
+    MET --> MP["Postgres repo<br/>read-only, SQL fixo"]
+    DQ --> DS["Synthetic repo<br/>data/quality_results.json"]
+    DQ --> DP["Postgres repo<br/>data_quality.check_results"]
+    KL --- KDIR[("knowledge/*.md")]
+    KB --- AWSKB[("Managed KB (S3)")]
+
+    subgraph CLIENTS["Quem chama o agente"]
+      direction TB
+      DASH["dashboard/streamlit_app.py<br/>modos: local | agentcore-runtime"]
+      INV["scripts/invoke_runtime.py"]
+      RC["app/runtime_client.py<br/>invoke_runtime + RuntimeAgent"]
+      DASH --> RC
+      INV --> RC
+    end
+    DASH -->|"modo local"| AGENT
+    RC -->|"InvokeAgentRuntime"| RTM
+
+    subgraph OPS["scripts/ - plan por omissao, --apply"]
+      direction TB
+      DEP["deploy.py<br/>zip arm64 -> S3 -> runtime"]
+      PROV["provision_knowledge_base.py<br/>upload_knowledge.py<br/>sync_knowledge_base.py"]
+      CLEAN["cleanup.py<br/>so o que esta em .deploy_state.json"]
+      CHECK["check_prerequisites.py<br/>test_retrieval.py"]
+    end
+
+    subgraph EVAL["evaluation/"]
+      direction TB
+      GOLD["golden_dataset.json<br/>30 casos (build_golden_dataset.py)"]
+      RUN["run_evaluation.py<br/>--runtime opcional"]
+      MTR["metrics.py<br/>numerica, groundedness,<br/>quality_gate"]
+      RUN --> GOLD
+      RUN --> MTR
+    end
+    RUN --> AGENT
+    RUN --> RC
+
+    TESTS["tests/ - 91 testes offline<br/>hermeticos (ignoram .env)"] -.-> CORE
+    TESTS -.-> TOOLS
+    TESTS -.-> EVAL
+    TESTS -.-> OPS

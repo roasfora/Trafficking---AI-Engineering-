@@ -1,0 +1,35 @@
+flowchart TD
+    USER["Utilizador<br/>Streamlit (localhost)"] -->|"InvokeAgentRuntime<br/>SigV4, session id 33+ chars"| RT
+
+    subgraph AWS["AWS - eu-central-1"]
+      direction TB
+
+      subgraph RUNTIME["AgentCore Runtime (campaign_intelligence_runtime)"]
+        direction TB
+        RT["BedrockAgentCoreApp<br/>/invocations - /ping<br/>zip arm64, Python 3.12, via S3"]
+        AG["LangChain agent<br/>create_agent + limites<br/>10 regras no system prompt"]
+        RT --> AG
+      end
+
+      AG -->|"Converse"| MODEL["Amazon Bedrock<br/>Nova Lite (eu.)"]
+      AG -->|"tool calling"| T1["search_internal_knowledge"]
+      AG --> T2["get_campaign_metrics"]
+      AG --> T3["get_data_quality_status"]
+
+      T1 -->|"Retrieve<br/>managedSearchConfiguration"| KB["Bedrock Managed KB<br/>12 docs Markdown"]
+      S3KB[("S3<br/>documentos")] --> KB
+      T2 --> DATA[("Dados sinteticos<br/>campaigns.csv<br/>ou PostgreSQL read-only")]
+      T3 --> DQ[("Data Quality<br/>PASS / WARN / FAIL<br/>regras deterministicas")]
+
+      AG <-->|"historico por sessao<br/>AgentCoreMemorySaver"| MEM["AgentCore Memory<br/>eventos 7 dias"]
+
+      RT -.->|"ADOT spans + logs JSON"| OBS["CloudWatch<br/>Transaction Search<br/>AgentCore Observability<br/>traces, tools, latencia, tokens"]
+      OBS -.-> EVAL["AgentCore Evaluations<br/>avaliadores LLM-as-a-Judge<br/>(consola)"]
+
+      S3DEP[("S3<br/>deployment_package.zip")] -.->|"codeConfiguration"| RT
+      ROLE["IAM execution role<br/>minimo privilegio"] -.-> RT
+    end
+
+    DEV["scripts/deploy.py<br/>plan por omissao,<br/>--apply + confirmacao"] -.->|"upload + create/update runtime"| S3DEP
+    GOLD["Golden dataset (30 perguntas)<br/>evaluation/run_evaluation.py<br/>--runtime"] -->|"InvokeAgentRuntime"| RT
+    GOLD --> GATE["Agent Quality Gate<br/>PASS / WARN / FAIL<br/>relatorio JSON + Markdown"]
